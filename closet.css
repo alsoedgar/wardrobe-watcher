@@ -174,3 +174,18 @@ dialog small{display:block;margin:.7em 0}
 .compare img,.catalogRow img{width:100%;height:6em;object-fit:contain;background:#fff}
 #popup .catalogRow a,#popup .catalogRow button{display:inline-block;margin-right:.65em;border:0;padding:.25em 0;color:var(--green);font-size:.84em;text-decoration:underline;text-underline-offset:3px}
 .catalogRow div{min-width:0;overflow-wrap:anywhere}
+.harmony{margin:.75em auto .2em;padding:.55em .75em;border-radius:.38em;border:1px solid var(--line);background:#fff;text-align:left;font:.78em/1.4 Arial,sans-serif}
+.harmony-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.2em}
+.harmony-head span{font-weight:600;color:#4a4a44}
+.harmony-strong-match{border-color:#7c9a68;background:#f4f8f0}
+.harmony-strong-match .harmony-head strong{color:var(--green)}
+.harmony-balanced{border-color:#b5c0a3}
+.harmony-bold-contrast{border-color:#c69e56;background:#fcf8ee}
+.harmony-bold-contrast .harmony-head strong{color:#8a6217}
+.harmony-possible-clash{border-color:#c9735a;background:#fdf3ef}
+.harmony-possible-clash .harmony-head strong{color:#943815}
+.harmony-warn{margin:.25em 0 .1em;padding-left:1.1em;color:#8e3418}
+.harmony-ok{margin:.2em 0 0;color:#4a4a44}
+.style-opts{display:flex;flex-wrap:wrap;gap:.45em .75em;justify-content:center;align-items:center;margin:.35em 0 .1em;font:.76em/1.3 Arial,sans-serif;color:#54544e}
+.style-opts label{display:flex;align-items:center;gap:.3em;white-space:nowrap}
+#closet .style-opts select{width:auto;min-width:5.2em;margin:0;padding:0 .35em;min-height:1.9em;font-size:1em}

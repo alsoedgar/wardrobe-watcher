@@ -1,7 +1,7 @@
 ;(() => {
   "use strict"
   const root = el("closet"), dialog = el("popup")
-  const { slot, looks, similar } = ClosetEngine
+  const { slot, looks, similar, evaluateLook } = ClosetEngine
   const esc = text => String(text).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")
   const pretty = text => text[0].toUpperCase()+text.slice(1)
   const option = (value,text,selected) => '<option value="'+esc(value)+'" '+(selected?"selected":"")+'>'+esc(text)+'</option>'
@@ -16,6 +16,7 @@
   ].map(([name,category,color],i)=>({id:"ex"+i,name,category,color,owned:i<9}))
   const modes = {current:{items:[],looks:[]},example:{items:sample,looks:[]}}
   let mode="current", owned=true, filter="", ids=[], anchor, variants={}, position=0, wish=false
+  let season="all", occasion="all", includeLayer=true, includeHat=false, lockedIds=[]
   const data = () => modes[mode]
   const get = id => data().items.find(p=>p.id===id)
   const view = p => variants[p.id] || p.color
@@ -42,7 +43,7 @@
   function setMode(key){
     mode=key
     owned=data().items.some(p=>p.owned)||!data().items.length
-    filter="";position=0;wish=false;variants={}
+    filter="";position=0;wish=false;variants={};lockedIds=[]
     const first=data().items.find(p=>p.owned===owned)
     anchor=first?.id
     ids=first ? (looks(data().items,anchor)[0]?.ids || [anchor]) : []
@@ -54,7 +55,16 @@
   const ready = Promise.all(["current","example"].map(async key=>{
     const saved=await ClosetStore.read(key)
     if(saved)modes[key]=saved
-  })).then(()=>setMode("current")).catch(()=>{
+  })).then(()=>{
+    if(typeof ClosetStore.onExternalChange==="function"){
+      ClosetStore.onExternalChange(async changedKey=>{
+        if(changedKey!==mode)return
+        const latest=await ClosetStore.read(changedKey).catch(()=>null)
+        if(latest){modes[changedKey]=latest;draw("Updated from another tab.")}
+      })
+    }
+    setMode("current")
+  }).catch(()=>{
     root.textContent="This browser blocked local storage. Allow site data to use the closet."
   })
 
@@ -73,10 +83,12 @@
         && !(s==="dress" && ["top","bottom"].includes(where))
     })
     ids.push(id);anchor=id;position=0
+    lockedIds=lockedIds.filter(k=>ids.includes(k))
     variants=Object.fromEntries(Object.entries(variants).filter(([k])=>ids.includes(k)))
   }
   function remove(){
     ids=ids.filter(id=>id!==anchor)
+    lockedIds=lockedIds.filter(id=>id!==anchor)
     delete variants[anchor]
     anchor=ids.at(-1);position=0;draw()
   }
@@ -107,6 +119,13 @@
       '<button class="swatch" aria-pressed="'+(view(item)===c)+'" aria-label="Preview '+c+'" title="'+pretty(c)+'" data-swatch="'+c+'"><span style="background:'+pieceColors[c]+'"></span></button>').join(""):""
     const shopping=ids.map(get).filter(p=>!p.owned)
     const variant=ids.some(id=>variants[id] && variants[id]!==get(id).color)
+    const boardPieces=ids.map(get).filter(Boolean).map(p=>({...p,color:view(p)}))
+    const report=typeof evaluateLook==="function"&&boardPieces.length>=2?evaluateLook(boardPieces):null
+    const verdictSlug=report?report.verdict.toLowerCase().replace(/\s+/g,"-"):""
+    const verdictCard=report?'<div class="harmony harmony-'+verdictSlug+'" aria-live="polite"><div class="harmony-head"><strong>'+esc(report.verdict)+'</strong><span>'+report.score+'/100</span></div>'+
+      (report.warnings.length?'<ul class="harmony-warn">'+report.warnings.map(w=>'<li>'+esc(w)+'</li>').join("")+'</ul>':"")+
+      (report.reasons.length?'<p class="harmony-ok">'+esc(report.reasons.slice(0,2).join(" "))+'</p>':"")+'</div>':""
+    const isLocked=item&&lockedIds.includes(item.id)
     root.innerHTML='<div class="columns"><div class="list"><div class="bar"><h1>'+(isDemo?"Example closet":"My closet")+'</h1><div class="bar">'+btn("switch",isDemo?"Open my closet":"Try example closet","bare alt")+btn("newItem","+ Add piece","")+'</div></div>'+
       '<div class="tabs"><button class="bare" id="ownTab" aria-pressed="'+owned+'">Owned '+items.filter(p=>p.owned).length+'</button>'+
       '<button id="wishTab" class="bare" aria-pressed="'+(!owned)+'">Wish list '+items.filter(p=>!p.owned).length+'</button>'+
@@ -121,11 +140,15 @@
       '<div class="stage">'+(item?figure()+
        '<div class="choice"><strong>'+esc(item.name)+'</strong><button class="bare" id="edit" aria-label="Edit piece">'+editorIcon+'</button></div>'+
        '<div class="swatches">'+swatches+btn("allColors","More","bare alt")+'</div>'+
-       '<div class="actions">'+btn("style",position?"Next idea":"Style this piece","")+btn("saveLook","Save look","")+'</div>':
+       '<div class="actions">'+btn("style",position?"Next idea":"Style this piece","")+btn("saveLook","Save look","")+'</div>'+verdictCard:
        '<div class="empty">Choose a piece to start an outfit.</div>')+
       '<p class="note" id="message" role="status">'+esc(message)+'</p></div>'+
-      (item?'<div class="tools bar">'+(item.cutout?btn("adjust","Adjust fit"):"")+btn("similar","Find similar")+btn("remove","Take off")+btn("shop","Shop piece")+
-       '<label><input id="includeWish" type="checkbox" '+(wish?"checked":"")+'> Include one wish list item</label></div>':"")+
+      (item?'<div class="tools bar">'+(item.cutout?btn("adjust","Adjust fit"):"")+btn("lock",isLocked?"Unlock piece":"Lock piece")+btn("similar","Find similar")+btn("remove","Take off")+btn("shop","Shop piece")+'</div>'+
+       '<div class="style-opts"><label>Season <select id="seasonFilter">'+[["all","Any"],["warm","Warm"],["cool","Cool"]].map(([v,t])=>option(v,t,v===season)).join("")+'</select></label>'+
+       '<label>Occasion <select id="occasionFilter">'+[["all","Any"],["casual","Casual"],["smart","Smart"],["formal","Formal"]].map(([v,t])=>option(v,t,v===occasion)).join("")+'</select></label>'+
+       '<label><input id="includeLayer" type="checkbox" '+(includeLayer?"checked":"")+'> Layer</label>'+
+       '<label><input id="includeHat" type="checkbox" '+(includeHat?"checked":"")+'> Hat</label>'+
+       '<label><input id="includeWish" type="checkbox" '+(wish?"checked":"")+'> +1 wish</label></div>':"")+
       (shopping.length?'<p class="info">Wish list · '+esc(shopping.map(p=>p.name).join(", "))+'</p>':"")+
       '<p class="info">'+(variant?"Color preview · Owned pieces stay unchanged.":item?.photo&&!item.cutout?"Edit this piece to remove its background.":"Outfit preview · Size and fit may vary.")+'</p></section></div>'
     paintPhotos(root)
@@ -153,7 +176,17 @@
     root.querySelectorAll("[data-swatch]").forEach(b=>b.onclick=()=>{
       variants[anchor]=b.dataset.swatch;position=0;draw("Preview in "+view(item))
     })
-    if(item)el("includeWish").onchange=e=>{wish=e.target.checked;position=0;draw(wish?"Style this piece can use one wish list item.":"Style this piece uses owned additions.")}
+    if(item){
+      el("includeWish").onchange=e=>{wish=e.target.checked;position=0;draw(wish?"Style this piece can use one wish list item.":"Style this piece uses owned additions.")}
+      el("includeLayer").onchange=e=>{includeLayer=e.target.checked;position=0;draw()}
+      el("includeHat").onchange=e=>{includeHat=e.target.checked;position=0;draw()}
+      el("seasonFilter").onchange=e=>{season=e.target.value;position=0;draw()}
+      el("occasionFilter").onchange=e=>{occasion=e.target.value;position=0;draw()}
+      click("lock",()=>{
+        lockedIds=lockedIds.includes(item.id)?lockedIds.filter(k=>k!==item.id):[...lockedIds,item.id]
+        position=0;draw(lockedIds.includes(item.id)?"Locked "+item.name+" in outfit ideas.":"Unlocked "+item.name+".")
+      })
+    }
     click("newItem",()=>edit({owned,category:"t-shirt",name:"",color:"white"},"current"))
     click("edit",()=>edit(item,mode))
     click("adjust",()=>{
@@ -192,7 +225,7 @@
 
   function style(){
     const items=data().items.map(p=>({...p,color:view(p)}))
-    const ideas=looks(items,anchor,wish)
+    const ideas=looks(items,anchor,wish,{limit:8,includeLayer,includeHat,season,occasion,lockedIds:lockedIds.filter(id=>id!==anchor)})
     if(!ideas.length){
       fillGaps(items)
       return
@@ -242,7 +275,8 @@
   function drawIdea(idea,count){
     const i=position%count
     position=i+1
-    draw("Idea "+position+" of "+count+" · "+idea.reason)
+    const tag=idea.score!==undefined?" · "+idea.verdict+" ("+idea.score+"/100)":""
+    draw("Idea "+position+" of "+count+tag+" · "+idea.reason)
   }
   function show(title,body){
     dialog.innerHTML='<div class="bar"><h1 id="dialogTitle">'+title+'</h1>'+btn("close","Close")+'</div>'+body
