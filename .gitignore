@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+debug.log
+.venv/
+runs/
+wardrobe-watcher*.json
+
+# Local training checkpoints, experiments, and catalog archives
+*.pt
+experiments/
+catalog.npz
+catalog-thumbs.zip
+*-preview.png
+

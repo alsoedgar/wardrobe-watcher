@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wardrobe Watcher · Identify a piece</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{--ink:#10100f;--paper:#faf9f6;--green:#345429;--line:#c7c6c2;color:var(--ink);background:var(--paper);font:clamp(17px,1.995vw,25px)/1.24 "Times New Roman",serif}
+  *{box-sizing:border-box}
+  body,h1,p,figure{margin:0}
+  body{padding:0 3.3vw 2rem}
+  header,header span,button,a,.buttons,.row,label.result{display:flex;align-items:center}
+  header{max-width:55.6em;margin:auto;justify-content:space-between;border-bottom:1px solid var(--line);height:3.55em}
+  header span{font-size:1.54em;letter-spacing:-.02em;gap:.6em}
+  svg{width:1.28em;height:1.28em;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  header svg{width:1.39em;height:1em}
+  header small{font-size:.94em;white-space:nowrap}
+  header small:before{content:"";display:inline-block;width:.63em;height:.63em;border-radius:100%;background:var(--green);margin-right:.55em}
+  main{margin:2.5em auto 0;display:grid;grid-template-columns:46fr 50fr;gap:6.4%;width:min(86.9vw,45em)}
+  figure,.details{min-width:0}
+  .photo{width:100%;aspect-ratio:.79;border-radius:.45em;overflow:hidden;background:#eeeae3;position:relative}
+  canvas,video{width:100%;height:100%;display:block;object-fit:contain}
+  canvas.sample{object-fit:cover}
+  [hidden]{display:none!important}
+  .buttons{gap:.56em;margin-top:.94em}
+  button,a,input[type=text],select{color:inherit;background:transparent;border:1.3px solid currentColor;border-radius:.26em;font:inherit;min-height:44px}
+  button,a{flex:1;justify-content:center;gap:.35em;text-decoration:none;min-width:0;cursor:pointer;line-height:1.05;padding:.48em .16em;white-space:nowrap}
+  button{padding:.54em .14em;gap:.62em}
+  button:first-of-type{color:var(--paper);background:var(--ink);border-color:var(--ink)}
+  a svg{width:.86em;height:.86em;stroke-width:1.8}
+  button:hover,a:hover{background:var(--green);border-color:var(--green);color:white}
+  input:focus-visible,button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #8b9b65;outline-offset:4px}
+  h1{font-size:2.33em;font-weight:400;line-height:1;letter-spacing:-.038em;margin:-.035em 0 .22em}
+  h2,.field{display:block;font:600 .61em/1.3 Arial,sans-serif;text-transform:uppercase;color:#54544e;letter-spacing:.255em;margin:2em 0 1.22em}
+  #suggestions{display:grid;gap:.88em}
+  label.result{align-items:flex-start;gap:.78em;cursor:pointer}
+  input[type=radio]{width:.95em;height:.95em;margin:.2em 0 0;accent-color:var(--green);font:inherit;cursor:pointer}
+  .value{flex:1}
+  .row{justify-content:space-between;font-size:1.06em}
+  .row small{font-size:.92em}
+  .track,.track i{display:block;height:.37em;border-radius:1em}
+  .track{margin-top:.44em;background:#dfdedc;overflow:hidden}
+  .track i{background:#87996d}
+  input[type=text],select{width:100%;height:1.96em;padding:0 .63em;border-radius:.23em}
+  select{margin-top:1.36em;cursor:pointer;font-size:.94em}
+  .shop{margin-top:1.4em;padding-top:1em;border-top:1px solid var(--line)}
+  .field{margin:0 0 1.18em}
+  .shop p,output{color:#595950;font-size:.78em;display:block;margin-top:.8em}
+  output:empty{display:none}
+  #alert{color:#943815}
+  a:not([href]){opacity:.6;cursor:default;pointer-events:none}
+  @media(min-width:1400px){:root{font-size:min(1.995vw,30px)}main{width:min(86.9vw,45em)}header{padding-left:.55em} }
+  @media(min-width:760px) and (max-height:900px){:root{font-size:clamp(17px, min(1.995vw,2.72vh),24px)}main{margin-top:1.55em;width:min(89vw,44em)}}
+  @media(max-width:759px){
+    body{padding:0 5vw 2rem}header span{font-size:clamp(18px,5.2vw,24px);gap:.35em}header small{font-size:.79em}
+    main{display:flex;flex-direction:column;width:100%;gap:1.5em;margin-top:1.1em;max-width:490px}
+    .photo{aspect-ratio:1.18}canvas.sample{object-fit:cover}
+    h1{font-size:2.02em}.buttons{margin-top:.7em}button{gap:.35em}
+    h2,.field{font-size:.68em}#suggestions{gap:.65em}label.result{min-height:44px}
+    select{margin-top:.8em}.shop{margin-top:1.1em}input[type=radio]{width:1.05em;height:1.05em}
+  }
+</style>
+<link rel="stylesheet" href="/closet.css">
+<header>
+  <span><svg viewBox="0 0 40 27" aria-hidden="true"><path d="M16.5 6a3.5 3.5 0 1 1 5 3L20 10v1L2.4 21a1.4 1.4 0 0 0 .7 2.6h33.8a1.4 1.4 0 0 0 .7-2.6L20 11"/></svg>Wardrobe Watcher</span>
+  <nav aria-label="Workspace"><a href="#identify">Identify</a><a href="#closet">Closet</a></nav>
+  <small>Local model</small>
+</header>
+<main id="identify">
+  <figure>
+    <div class="photo">
+      <canvas id="photo" class="sample" role="img" aria-label="Example jacket from the validation set"></canvas>
+      <video id="video" hidden muted playsinline aria-label="Live camera preview"></video>
+    </div>
+    <input type="file" id="file" accept="image/jpeg,image/webp,image/png" hidden>
+    <div class="buttons">
+      <button id="upload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M2 14v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5"/></svg>Upload photo</button>
+      <button id="camera"><svg viewBox="0 0 26 23" aria-hidden="true"><path d="M3 5h4l2-3h8l2 3h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><circle cx="13" cy="13" r="5"/><path d="M21.3 8h.1"/></svg><span id="cameraText">Use camera</span></button>
+    </div>
+    <output id="alert" role="alert"></output>
+  </figure>
+  <section class="details">
+    <h1>Identify a piece</h1>
+    <p>Choose one garment on a plain background.</p>
+    <h2 id="heading">Model suggestions</h2>
+    <div id="suggestions" role="group" aria-labelledby="heading" aria-description="Relative model scores among ten categories. These scores can be wrong.">Analyzing photo…</div>
+    <select id="other" aria-label="Choose another category" disabled><option value="">Choose another category</option></select>
+    <div class="shop">
+      <label class="field" for="query">Shop by description</label>
+      <div id="fabric" aria-live="polite"></div>
+      <input type="text" id="query" autocomplete="off" maxlength="160" placeholder="Describe this piece">
+      <div class="tagFields"><input type="text" id="brand" aria-label="Brand and style code" maxlength="64" placeholder="Brand / style code"><input type="text" id="size" aria-label="Tag size" maxlength="16" placeholder="Size"></div>
+      <input type="file" accept="image/*" hidden id="labelPhoto">
+      <button id="tag" type="button">Read a tag photo locally</button>
+      <div id="readout" role="status"></div>
+      <button id="addScan" disabled>Save to closet</button>
+      <button id="findModel" disabled>Find brand &amp; model locally</button>
+      <div class="buttons">
+        <a id="amazon" target="_blank" rel="noopener noreferrer">Amazon<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></a>
+        <a id="ebay" target="_blank" rel="noopener noreferrer">eBay<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></a>
+      </div>
+      <button id="lookup">Find product links on Shopify</button>
+      <button id="visual" disabled>Review photo for visual search</button>
+      <p>Text searches share the description and tag details. Only a confirmed visual search shares a photo with Shopify.</p>
+    </div>
+  </section>
+</main>
+<section id="closet" hidden></section>
+<dialog id="popup"></dialog>
+<script src="/pieces.js"></script>
+<script src="/wardrobe-engine.js"></script>
+<script src="/closet-store.js"></script>
+<script src="/cutout.js"></script>
+<script src="/alignment.js"></script>
+<script src="/drape.js"></script>
+<script src="/details.js"></script>
+<script>
+  "use strict"
+  const el = id => document.getElementById(id)
+  const canvas = el("photo"), video = el("video"), field = el("query"), other = el("other")
+  const suggestions = el("suggestions"), alertBox = el("alert")
+  const names = {dress:"Dress",hat:"Hat",longsleeve:"Long sleeve",outwear:"Outerwear",pants:"Pants",shirt:"Shirt",shoes:"Shoes",shorts:"Shorts",skirt:"Skirt","t-shirt":"T-shirt"}
+  let generation = 0, timer, color = "", live = false, embedding
+  let scanned
+  function searchText(){
+    return [el("brand").value.trim(),field.value.trim(),el("size").value.trim()].filter(Boolean).join(" ").slice(0,160)
+  }
+  function links() {
+    for (const [id,base,key] of [["amazon","https://www.amazon.com/s","k"],["ebay","https://www.ebay.com/sch/i.html","_nkw"]]) {
+      const url = new URL(base)
+      url.searchParams.set(key, searchText())
+      if (field.value.trim()) el(id).href = url.href
+      else el(id).removeAttribute("href")
+    }
+  }
+  // A center swatch is a rough guess until the user can isolate a garment.
+  function centerColor(source) {
+    const swatch = document.createElement("canvas")
+    swatch.width = swatch.height = 1
+    const ctx = swatch.getContext("2d")
+    ctx.imageSmoothingQuality = "high"
+    ctx.drawImage(source,source.width*.36,source.height*.36,source.width*.28,source.height*.28,0,0,1,1)
+    const [r,g,b] = ctx.getImageData(0,0,1,1).data
+    const palette = {black:[28,28,29],charcoal:[62,62,64],gray:[132,132,132],white:[239,239,239],cream:[225,213,185],tan:[176,139,100],brown:[93,62,45],olive:[80,77,51],green:[41,104,67],teal:[39,103,107],navy:[38,48,78],blue:[67,110,178],"light blue":[157,192,221],burgundy:[103,29,41],red:[190,40,43],pink:[223,143,158],purple:[122,78,145],orange:[217,112,42],yellow:[216,185,54]}
+    const distance = ([a,b1,c]) => (a-r)**2+(b1-g)**2+(c-b)**2
+    return Object.keys(palette).sort((a,b)=>distance(palette[a])-distance(palette[b]))[0]
+  }
+  function choose(label) {
+    field.value = Fabric.describe(scanned?.details,label,color)
+    links()
+  }
+  field.addEventListener("input",links)
+  for(const id of ["brand","size"])el(id).addEventListener("input",links)
+  el("tag").onclick=()=>{if(live)stop();el("labelPhoto").click()}
+  el("labelPhoto").onchange=async event=>{
+    const file=event.target.files[0],token=generation
+    event.target.value=""
+    if(!file)return
+    const status=el("readout")
+    status.textContent="Reading tag on this PC…"
+    el("tag").disabled=true
+    try{
+      const img=await createImageBitmap(file)
+      const c=document.createElement("canvas"),scale=Math.min(1,1600/Math.max(img.width,img.height))
+      c.width=img.width*scale;c.height=img.height*scale
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);img.close()
+      const body=await new Promise(resolve=>c.toBlob(resolve,"image/jpeg",.96))
+      const response=await fetch("/tag",{method:"POST",body})
+      if(!response.ok)throw Error()
+      const text=await response.json()
+      if(token!==generation)return
+      const {brand,size}=Fabric.tag(text)
+      if(brand)el("brand").value=brand
+      if(size)el("size").value=size
+      status.textContent=text.trim()?"Check tag details before searching · "+text.trim().split(/\r?\n/).slice(0,5).join(" · "):"No text found. Try a closer tag photo."
+      links()
+    }catch{if(token===generation)status.textContent="Tag unavailable. Type the brand, style code and size above."}
+    finally{el("tag").disabled=false}
+  }
+  function render({labels,logits,embedding:features}) {
+    el("findModel").disabled=live
+    embedding = features
+    el("addScan").disabled = live
+    const weights = logits.map(x=>Math.exp(x-Math.max(...logits)))
+    const total = weights.reduce((sum,x)=>sum+x,0)
+    const ranked = labels.map((name,i)=>({name,p:weights[i]*100/total})).sort((a,b)=>b.p-a.p)
+    suggestions.replaceChildren()
+    other.length = 1
+    other.disabled = false
+    for(const {name} of ranked.slice(3).sort((a,b)=>a.name.localeCompare(b.name))) other.add(new Option(names[name],name))
+    for (const {name,p} of ranked.slice(0,3)) {
+      const label = document.createElement("label")
+      label.className = "result"
+      label.innerHTML = '<input type="radio" name="category"><span class="value"><span class="row"><span></span><small></small></span><span class="track"><i></i></span></span>'
+      const radio = label.querySelector("input")
+      radio.checked = !suggestions.childElementCount
+      radio.value = name
+      radio.onchange = () => { stop(); other.value=""; choose(name) }
+      label.querySelector(".row span").textContent = names[name]
+      label.querySelector("small").textContent = p<.5 ? "<1%" : Math.round(p)+"%"
+      label.querySelector("i").style.width = p+"%"
+      suggestions.append(label)
+    }
+    choose(ranked[0].name)
+  }
+  other.addEventListener("change",()=>{
+    if(other.value){
+      for (const r of suggestions.querySelectorAll("input")) r.checked = false
+      choose(other.value)
+    }else suggestions.querySelector("input").click()
+  })
+  function stop() {
+    ++generation
+    clearTimeout(timer)
+    live = false
+    video.srcObject?.getTracks().forEach(t=>t.stop())
+    video.srcObject = null
+    video.hidden = true
+    canvas.hidden = false
+    el("cameraText").textContent="Use camera"
+    el("addScan").disabled=!suggestions.querySelector("input")
+  }
+  function clearResult() {
+    el("findModel").disabled=true
+    scanned=null
+    el("visual").disabled=true
+    el("brand").value=el("size").value=el("fabric").textContent=el("readout").textContent=""
+    el("addScan").disabled=true
+    suggestions.textContent="Analyzing photo…"
+    other.disabled=true
+    other.value=""
+    field.value=""
+    links()
+    alertBox.textContent=""
+  }
+  function paint(source,w,h) {
+    const scale = Math.min(1,1100/Math.max(w,h))
+    canvas.width=Math.max(1,Math.round(w*scale))
+    canvas.height=Math.max(1,Math.round(h*scale))
+    const ctx=canvas.getContext("2d")
+    ctx.fillStyle="#fff"
+    ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(source,0,0,canvas.width,canvas.height)
+  }
+  async function infer(token, original) {
+    try {
+      const image=original || await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.94))
+      if(token!==generation)return
+      const response=await fetch("/predict",{method:"POST",body:image,headers:{"Content-Type":"image/jpeg"}})
+      if(!response.ok)throw Error()
+      const prediction=await response.json()
+      if(token!==generation)return
+      color=centerColor(canvas)
+      if(!live){
+        const result=await Fabric.scan(canvas).catch(()=>null)
+        if(token!==generation)return
+        scanned=result
+        if(result){
+          const {colors,pattern}=result.details
+          color=colors[0]||color
+          el("fabric").textContent=["Estimated",colors.join(" / "),pattern].filter(Boolean).join(" · ")
+          el("visual").disabled=false
+        }
+      }
+      render(prediction)
+    }catch {
+      if(token!==generation)return
+      stop()
+      clearResult()
+      suggestions.textContent="No prediction"
+      alertBox.textContent="Check that the local model is running and try again."
+    }
+  }
+  async function load(file) {
+    stop()
+    const token=generation
+    try{
+      const blob=file || await (await fetch("/sample.jpg")).blob()
+      const img=await createImageBitmap(blob)
+      if(token!==generation){img.close();return}
+      canvas.classList.toggle("sample",!file)
+      canvas.setAttribute("aria-label",file?"Your chosen garment":"Example jacket from the validation set")
+      paint(img,img.width,img.height)
+      img.close()
+      clearResult()
+      await infer(token,file?null:blob)
+    }catch{
+      if(token===generation)alertBox.textContent="Choose a readable JPEG, PNG or WebP photo."
+    }
+  }
+  el("upload").onclick=()=>el("file").click()
+  el("file").onchange=event=>{
+    const file=event.target.files[0]
+    if(file)load(file)
+    event.target.value=""
+  }
+  async function frame(token) {
+    if(token!==generation || !live)return
+    if(video.readyState>=2){
+      paint(video,video.videoWidth,video.videoHeight)
+      await infer(token)
+    }
+    if(token===generation)timer=setTimeout(()=>frame(token),750)
+  }
+  el("camera").onclick=async()=>{
+    if(live){
+      if(video.readyState>=2){
+        paint(video,video.videoWidth,video.videoHeight)
+        stop()
+        clearResult()
+        await infer(generation)
+      }else stop()
+      return
+    }
+    const token=++generation
+    live=true
+    alertBox.textContent=""
+    el("cameraText").textContent="Cancel"
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"}}})
+      if(token!==generation){stream.getTracks().forEach(t=>t.stop());return}
+      video.srcObject=stream
+      await video.play()
+      if(token!==generation)return
+      video.hidden=false
+      canvas.hidden=true
+      canvas.classList.remove("sample")
+      canvas.setAttribute("aria-label","Captured garment")
+      el("cameraText").textContent="Capture"
+      clearResult()
+      frame(token)
+    }catch{
+      if(token===generation){stop();alertBox.textContent="Camera unavailable. Check camera permission or upload a photo."}
+    }
+  }
+  for(const control of [field,other,el("amazon"),el("ebay"),el("lookup")])control.addEventListener("focus",()=>{if(live)stop()})
+  window.addEventListener("pagehide",stop)
+  document.addEventListener("visibilitychange",()=>{if(document.hidden && live)stop()})
+  el("addScan").onclick=()=>{
+    const thumb=document.createElement("canvas")
+    const ratio=Math.min(1,720/Math.max(canvas.width,canvas.height))
+    thumb.width=Math.max(1,Math.round(canvas.width*ratio))
+    thumb.height=Math.max(1,Math.round(canvas.height*ratio))
+    thumb.getContext("2d").drawImage(canvas,0,0,thumb.width,thumb.height)
+    const category=other.value || suggestions.querySelector("input:checked").value
+    window.openPiece({name:field.value.trim() || names[category],category,color,embedding,owned:true,brand:el("brand").value.trim(),size:el("size").value.trim(),photo:thumb.toDataURL("image/jpeg",.85)})
+  }
+  function navigate(){
+    const inCloset=location.hash==="#closet"
+    if(live)stop()
+    el("identify").hidden=inCloset
+    el("closet").hidden=!inCloset
+    document.body.classList.toggle("inventory",inCloset)
+    document.querySelectorAll("nav a").forEach(link=>link.setAttribute("aria-current",link.hash===(inCloset?"#closet":"#identify")?"page":"false"))
+    document.title="Wardrobe Watcher · "+(inCloset?"Closet":"Identify a piece")
+    if(!inCloset && !canvas.dataset.initial){canvas.dataset.initial="true";load()}
+    window.scrollTo(0,0)
+  }
+  window.addEventListener("hashchange",navigate)
+  navigate()
+</script>
+<script src="/closet.js"></script>
+</html>

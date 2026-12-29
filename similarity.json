@@ -1,0 +1,37 @@
+{
+  "products": 33596,
+  "photos": 61868,
+  "train_products": 30170,
+  "validation_products": 1697,
+  "test_products": 1729,
+  "parameters": 1404576,
+  "full_gallery": {
+    "altered_catalog_photo": {
+      "queries": 1399,
+      "pool": 33596,
+      "top1": 0.9628306031227112,
+      "top5": 0.9978556632995605,
+      "brand_queries": 1367,
+      "same_brand_or_prefix": 0.9773226042428675
+    },
+    "different_footwear_view": {
+      "queries": 330,
+      "pool": 33596,
+      "top1": 0.46060603857040405,
+      "top5": 0.6121211647987366,
+      "brand_queries": 330,
+      "same_brand_or_prefix": 0.796969696969697,
+      "coded_queries": 297,
+      "same_brand_and_code": 0.4377104377104377
+    }
+  },
+  "multi_view_gallery_footwear": {
+    "queries": 330,
+    "pool": 33596,
+    "top1": 0.42727272727272725,
+    "top5": 0.6,
+    "brand": 0.8242424242424242,
+    "coded_queries": 297,
+    "brand_and_code": 0.4175084175084175
+  }
+}
