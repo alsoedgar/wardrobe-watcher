@@ -6,6 +6,7 @@
 import argparse
 import base64
 import json
+import os
 import subprocess
 import zipfile
 import webbrowser
@@ -39,6 +40,8 @@ def unit(vector):
 class Wardrobe:
     def __init__(self, config):
         self.labels = config["labels"]
+        temp = float(config.get("temperature", 1.0))
+        self.temperature = temp if np.isfinite(temp) and temp > 0 else 1.0
         parts = config.get("components") or [{"file": "wardrobe.onnx", "size": config["size"]}]
         ort.disable_telemetry_events()
         options = ort.SessionOptions()
@@ -136,6 +139,7 @@ class Wardrobe:
             scores.append(logits[0])
             vectors.append(unit(embedding[0]))
         return {"labels": self.labels, "logits": np.mean(scores, axis=0).tolist(),
+                "temperature": self.temperature,
                 "embedding": unit(np.concatenate(vectors)).tolist()}
 
 
@@ -319,6 +323,11 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, json.dumps(result, allow_nan=False).encode(), "application/json")
 
 
+class LocalHTTPServer(ThreadingHTTPServer):
+    # On Windows, SO_REUSEADDR lets a second process silently bind the same port.
+    allow_reuse_address = os.name != "nt"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--open", action="store_true", help="Open the demo in your default browser")
@@ -335,7 +344,7 @@ def main():
         finally:
             check.close()
     config = json.loads((ROOT / "wardrobe.json").read_text(encoding="utf-8"))
-    with ThreadingHTTPServer(ADDRESS, Handler) as server:
+    with LocalHTTPServer(ADDRESS, Handler) as server:
         server.model = Wardrobe(config)
         print(f"Wardrobe Watcher at {ORIGIN}/   Press Ctrl+C to stop.", flush=True)
         if args.open:
