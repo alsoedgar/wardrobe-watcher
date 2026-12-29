@@ -107,9 +107,13 @@
       let total=0,n=0
       const lum=i=>.3*a[i]+.59*a[i+1]+.11*a[i+2]
       for(let i=0;i<a.length;i+=4)if(a[i+3]>63){total+=lum(i);n++}
-      for(let i=0;i<a.length;i+=4){
-        const delta=lum(i)-total/n
-        for(let k=0;k<3;k++)a[i+k]=rgb[k]+delta*.85
+      if(n>0){
+        const avg=total/n
+        for(let i=0;i<a.length;i+=4){
+          if(a[i+3]===0)continue
+          const delta=lum(i)-avg
+          for(let k=0;k<3;k++)a[i+k]=rgb[k]+delta*.85
+        }
       }
     }
     canvas.width=box[2];canvas.height=box[3]

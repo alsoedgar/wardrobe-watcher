@@ -84,7 +84,7 @@
     const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
     const style=text.match(/\b(?:style|model|sku|art|item)(?:\s+no)?[.:#\s-]*([a-z0-9][a-z0-9./-]{2,30})/i)?.[1]
     const size=text.match(/(?:\bsize[\s:.]*|^)([2-5]?X{0,3}[SL]|M|\d{1,3}(?:\s?[xX/]\s?\d{1,3})?)\s*$/im)?.[1]
-    const name=lines.find(s=>s.length>2&&s.length<36&&!/\b(style|model|sku|art|item|size|made|wash|cotton|polyester|RN|CA)\b|%/i.test(s))
+    const name=lines.find(s=>s.length>2&&s.length<36&&!/\b(style|model|sku|art|item|size|made|wash|cotton|polyester|bleach|tumble|dry|iron|care|only|clean|machine|cold|warm|hang|line|flat|rn\s?\d*|ca\s?\d*)\b|%/i.test(s))
     return {brand:[name,style].filter(Boolean).join(" ").slice(0,64),size}
   }
   globalThis.Fabric={analyze,describe,fromPiece,scan,preview,tag}

@@ -141,7 +141,7 @@
     ctx.imageSmoothingQuality = "high"
     ctx.drawImage(source,source.width*.36,source.height*.36,source.width*.28,source.height*.28,0,0,1,1)
     const [r,g,b] = ctx.getImageData(0,0,1,1).data
-    const palette = {black:[28,28,29],charcoal:[62,62,64],gray:[132,132,132],white:[239,239,239],cream:[225,213,185],tan:[176,139,100],brown:[93,62,45],olive:[80,77,51],green:[41,104,67],teal:[39,103,107],navy:[38,48,78],blue:[67,110,178],"light blue":[157,192,221],burgundy:[103,29,41],red:[190,40,43],pink:[223,143,158],purple:[122,78,145],orange:[217,112,42],yellow:[216,185,54]}
+    const palette = Object.fromEntries(Object.entries(globalThis.pieceColors).map(([name,hex])=>[name,hex.slice(1).match(/../g).map(ch=>parseInt(ch,16))]))
     const distance = ([a,b1,c]) => (a-r)**2+(b1-g)**2+(c-b)**2
     return Object.keys(palette).sort((a,b)=>distance(palette[a])-distance(palette[b]))[0]
   }
@@ -207,7 +207,7 @@
     if(other.value){
       for (const r of suggestions.querySelectorAll("input")) r.checked = false
       choose(other.value)
-    }else suggestions.querySelector("input").click()
+    }else suggestions.querySelector("input")?.click()
   })
   function stop() {
     ++generation
@@ -342,7 +342,8 @@
     thumb.width=Math.max(1,Math.round(canvas.width*ratio))
     thumb.height=Math.max(1,Math.round(canvas.height*ratio))
     thumb.getContext("2d").drawImage(canvas,0,0,thumb.width,thumb.height)
-    const category=other.value || suggestions.querySelector("input:checked").value
+    const category=other.value || suggestions.querySelector("input:checked")?.value
+    if(!category)return
     window.openPiece({name:field.value.trim() || names[category],category,color,embedding,owned:true,brand:el("brand").value.trim(),size:el("size").value.trim(),photo:thumb.toDataURL("image/jpeg",.85)})
   }
   function navigate(){
