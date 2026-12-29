@@ -83,7 +83,8 @@
     <h1>Identify a piece</h1>
     <p>Choose one garment on a plain background.</p>
     <h2 id="heading">Model suggestions</h2>
-    <div id="suggestions" role="group" aria-labelledby="heading" aria-description="Relative model scores among ten categories. These scores can be wrong.">Analyzing photo…</div>
+    <div id="suggestions" role="group" aria-labelledby="heading" aria-description="Calibrated relative model scores among ten categories. These scores can be wrong.">Analyzing photo…</div>
+    <p id="confidence" role="status" hidden style="margin:.6em 0 0;color:#943815;font:.76em/1.35 Arial,sans-serif"></p>
     <select id="other" aria-label="Choose another category" disabled><option value="">Choose another category</option></select>
     <div class="shop">
       <label class="field" for="query">Shop by description</label>
@@ -177,13 +178,23 @@
     }catch{if(token===generation)status.textContent="Tag unavailable. Type the brand, style code and size above."}
     finally{el("tag").disabled=false}
   }
-  function render({labels,logits,embedding:features}) {
+  function render({labels,logits,embedding:features,temperature=1}) {
     el("findModel").disabled=live
     embedding = features
     el("addScan").disabled = live
-    const weights = logits.map(x=>Math.exp(x-Math.max(...logits)))
+    const t = Number.isFinite(temperature) && temperature > 0 ? temperature : 1
+    const scaled = logits.map(x => x / t)
+    const weights = scaled.map(x=>Math.exp(x-Math.max(...scaled)))
     const total = weights.reduce((sum,x)=>sum+x,0)
     const ranked = labels.map((name,i)=>({name,p:weights[i]*100/total})).sort((a,b)=>b.p-a.p)
+    const confBox = el("confidence")
+    if (ranked[0].p < 70) {
+      confBox.textContent = "Low confidence ("+Math.floor(ranked[0].p)+"%). Center one garment on a plain background or pick the right category."
+      confBox.hidden = false
+    } else {
+      confBox.textContent = ""
+      confBox.hidden = true
+    }
     suggestions.replaceChildren()
     other.length = 1
     other.disabled = false
@@ -227,6 +238,8 @@
     el("brand").value=el("size").value=el("fabric").textContent=el("readout").textContent=""
     el("addScan").disabled=true
     suggestions.textContent="Analyzing photo…"
+    el("confidence").textContent=""
+    el("confidence").hidden=true
     other.disabled=true
     other.value=""
     field.value=""
