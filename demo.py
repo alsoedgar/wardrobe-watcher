@@ -29,7 +29,7 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
 ASSETS = {"/": ("demo.html", "text/html; charset=utf-8"), "/sample.jpg": ("sample.jpg", "image/jpeg")}
 for name in ("wardrobe-engine.js", "pieces.js", "closet.js", "closet-store.js", "closet.css", "cutout.js", "alignment.js", "drape.js", "details.js"):
-    ASSETS["/" + name] = (name, "text/css" if name.endswith(".css") else "text/javascript")
+    ASSETS["/" + name] = (name, "text/css; charset=utf-8" if name.endswith(".css") else "text/javascript; charset=utf-8")
 
 
 def unit(vector):
@@ -51,8 +51,13 @@ class Wardrobe:
                 self.items=json.loads(str(db["meta"]))
                 self.vectors=db["vectors"].astype(np.float32)
                 self.owners=db["owner"]
-                self.main_views=np.unique(self.owners,return_index=True)[1]
+                assert len(self.owners)==len(self.vectors), "catalog owner/vector length mismatch"
+                unique_owners, first_indices=np.unique(self.owners,return_index=True)
+                assert len(unique_owners)==len(self.items) and int(unique_owners[0])==0 and int(unique_owners[-1])==len(self.items)-1, "catalog owners must cover every item"
+                self.main_views=first_indices
             self.thumbs=zipfile.ZipFile(ROOT/"catalog-thumbs.zip")
+        else:
+            self.thumbs=None
         self.seg = ort.InferenceSession(str(ROOT / "cutout.onnx"), sess_options=options,
                                         providers=["CPUExecutionProvider"])
         self.models = []
@@ -60,6 +65,11 @@ class Wardrobe:
             session = ort.InferenceSession(str(ROOT / part["file"]), sess_options=options,
                                            providers=["CPUExecutionProvider"])
             self.models.append((session, part["size"]))
+
+    def close(self):
+        if self.thumbs is not None:
+            self.thumbs.close()
+            self.thumbs=None
 
     def vector(self,image):
         small=image.resize((64,64),Image.Resampling.BILINEAR)
@@ -74,8 +84,12 @@ class Wardrobe:
         box=mask.point(lambda v: 255 if v>=100 else 0).getbbox()
         crop=raw
         if box:
-            isolated=Image.new("RGB",image.size,"white")
-            isolated.paste(image,mask=mask)
+            work=image.copy()
+            work.thumbnail((720,720))
+            if mask.size!=work.size:
+                mask=mask.resize(work.size,Image.Resampling.BILINEAR)
+            isolated=Image.new("RGB",work.size,"white")
+            isolated.paste(work,mask=mask)
             crop=self.vector(isolated.crop(box))
         a=self.vectors@raw
         b=self.vectors@crop
@@ -100,13 +114,14 @@ class Wardrobe:
         a = self.seg.run(None, {"rgb": x})[0][0,0]
         b = self.seg.run(None, {"rgb": x[:,:,:,::-1]})[0][0,0,:,::-1]
         coarse = Image.fromarray(((a+b)*127.5).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))
-        image.thumbnail((720,720))
+        work = image.copy()
+        work.thumbnail((720,720))
         # Edge-aware refinement using local linear regression on luminance.
         def mean(arr):
             return np.asarray(Image.fromarray((arr*255).clip(0,255).astype(np.uint8))
                               .filter(ImageFilter.BoxBlur(4)),dtype=np.float32)/255
-        lum=np.asarray(image.convert("L"),dtype=np.float32)/255
-        p=np.asarray(coarse.resize(image.size,Image.Resampling.BILINEAR),dtype=np.float32)/255
+        lum=np.asarray(work.convert("L"),dtype=np.float32)/255
+        p=np.asarray(coarse.resize(work.size,Image.Resampling.BILINEAR),dtype=np.float32)/255
         m,q=mean(lum),mean(p)
         gain=(mean(lum*p)-m*q)/(np.maximum(mean(lum*lum)-m*m,0)+.012)
         refined=q+gain*(lum-m)
@@ -329,6 +344,8 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            server.model.close()
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ test("directional and crossed patterns",()=>{
 })
 test("tag text separates the style and size",()=>{
   assert.deepEqual(Fabric.tag("PINE CITY\nSTYLE AB-3214\nSIZE M"),{brand:"PINE CITY AB-3214",size:"M"})
+  assert.deepEqual(Fabric.tag("DO NOT BLEACH\nTUMBLE DRY LOW\nRN12345\nNORTH LOOM\nMODEL NL-99\nSIZE L"),{brand:"NORTH LOOM NL-99",size:"L"})
 })
 test("matching texture wins for otherwise identical closet items",()=>{
   const a={id:"first",category:"shirt",color:"black",details:sample(x=>x%16<8)}

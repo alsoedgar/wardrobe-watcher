@@ -117,7 +117,7 @@
       '<section class="board"><div class="bar"><h1>Outfit board</h1>'+btn("saved","Saved ("+saved.length+")")+'</div>'+
       (ids.some(id=>get(id)?.cutout)?'<div class="pose">'+btn("pose",worn?"Show flat lay":"Show worn view")+
         (worn&&ids.some(id=>get(id)?.category==="outwear"&&get(id).cutout)&&ids.some(id=>["top","dress"].includes(slot(get(id)?.category)))?btn("zip",closed?"Open jacket":"Close jacket"):"")+'</div>':"")+
-      (worn&&ids.some(id=>get(id).cutout&&!["shoes","hat"].includes(get(id).category))?'<label class="smoothing">Smooth wrinkles <input type="range" id="press" min="0" max="100" step="5" value="'+press+'"><span>'+press+'%</span></label>':"")+
+      (worn&&ids.some(id=>get(id)?.cutout&&!["shoes","hat"].includes(get(id)?.category))?'<label class="smoothing">Smooth wrinkles <input type="range" id="press" min="0" max="100" step="5" value="'+press+'"><span>'+press+'%</span></label>':"")+
       '<div class="stage">'+(item?figure()+
        '<div class="choice"><strong>'+esc(item.name)+'</strong><button class="bare" id="edit" aria-label="Edit piece">'+editorIcon+'</button></div>'+
        '<div class="swatches">'+swatches+btn("allColors","More","bare alt")+'</div>'+
@@ -284,7 +284,7 @@
           piece.cutout=read()
           if(!piece.cutout)return
           piece.details=await Fabric.fromPiece(piece)
-          if(!piece.similarity){
+          if(!piece.similarity||piece.photo!==item.photo){
             save.disabled=true
             try{piece.similarity=(await retrieve(piece.photo,piece.category)).feature}
             catch{/* Offline catalog is optional for saving photos. */}
@@ -320,7 +320,7 @@
   }
   function listLooks(){
     const saved=data().looks
-    show("Saved looks",saved.length?saved.map((l,i)=>'<div class="entry"><b>'+esc(l.name)+'<small>'+esc(l.ids.map(id=>get(id).name).join(", "))+'</small></b>'+btn("wear"+i,"Wear","")+btn("del"+i,"Delete","bare warn")+'</div>').join(""):"<p>Save a look from the outfit board to see it here.</p>")
+    show("Saved looks",saved.length?saved.map((l,i)=>'<div class="entry"><b>'+esc(l.name)+'<small>'+esc(l.ids.map(id=>get(id)?.name).filter(Boolean).join(", "))+'</small></b>'+btn("wear"+i,"Wear","")+btn("del"+i,"Delete","bare warn")+'</div>').join(""):"<p>Save a look from the outfit board to see it here.</p>")
     saved.forEach((l,i)=>{
       click("wear"+i,()=>{ids=l.ids.slice();anchor=ids[0];variants={...l.colors};worn=l.worn!==false;closed=!!l.closed;press=l.press??55;position=0;dialog.close();draw(l.name)})
       click("del"+i,async()=>{
@@ -331,8 +331,8 @@
   function alternatives(){
     const matches=similar(data().items,anchor).map(get)
     show("Similar pieces","<p>Ranked by type, color, shape, pattern and available tag details.</p>"+
-      (matches.length?matches.map((p,i)=>'<div class="entry"><span class="tiny">'+display(p)+'</span><b>'+esc(p.name)+'<small>'+(p.owned?"Owned":"Wish list")+'</small></b>'+btn("swap"+i,"Swap","")+'</div>').join(""):"<p>No alternatives saved for this slot.</p>")+(get(anchor).photo?btn("localMatch","Find brand & model locally",""):"")+btn("toShop","Search online",""))
-    click("localMatch",()=>identify(get(anchor).photo,get(anchor).category,false))
+      (matches.length?matches.map((p,i)=>'<div class="entry"><span class="tiny">'+display(p)+'</span><b>'+esc(p.name)+'<small>'+(p.owned?"Owned":"Wish list")+'</small></b>'+btn("swap"+i,"Swap","")+'</div>').join(""):"<p>No alternatives saved for this slot.</p>")+(get(anchor)?.photo?btn("localMatch","Find brand & model locally",""):"")+btn("toShop","Search online",""))
+    click("localMatch",()=>identify(get(anchor)?.photo,get(anchor)?.category||"",false))
     matches.forEach((p,i)=>click("swap"+i,()=>{dialog.close();put(p.id);draw()}))
     click("toShop",shop)
   }
